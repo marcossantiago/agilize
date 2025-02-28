@@ -15,7 +15,7 @@ pip install agilize
 
 ## How to Use
 
-High-level API
+### High-level API
 
 ```python
 from agilize import Agilize, Competence
@@ -40,13 +40,54 @@ with open(f'./prolabore_{competence}.pdf', 'wb') as f:
     f.write(prolabore.download())
 ```
 
-Low-level API
+### With MFA/2FA Authentication
+
+If your account requires Multi-Factor Authentication (MFA), you need to generate the OTP code and provide it:
+
+```python
+import pyotp
+from agilize import Agilize, Client
+
+# Generate the OTP code from your MFA secret
+totp = pyotp.TOTP('ABCDEFGHIGHEPOIE')
+otp_code = totp.now()
+
+# For accounts with MFA enabled
+client = Client(
+    username='11222333000160',
+    password='p4ssw0rd',
+    otp=otp_code  # Pass the generated OTP code
+)
+
+# Use the MFA-authenticated client with the high-level API
+agilize = Agilize(
+    username='11222333000160',
+    password='p4ssw0rd',
+    client=client
+)
+
+# Now you can access the API as usual
+companies = agilize.companies()
+for company in companies:
+    print(company)
+```
+
+### Low-level API
 
 ```python
 from agilize import Client
+import pyotp
 
+# Generate OTP code if needed
+totp = pyotp.TOTP('ABCDEFGHIGHEPOIE')
+otp_code = totp.now()
 
-agilize = Client(username='11222333000160', password='p4ssw0rd')
+# Create client with OTP
+agilize = Client(
+    username='11222333000160',
+    password='p4ssw0rd',
+    otp=otp_code  # only if MFA is required
+)
 
 print(agilize.info)
 company_id = agilize.info['party']['companies'][0]['__identity']

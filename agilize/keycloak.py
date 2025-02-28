@@ -17,15 +17,25 @@ class Keycloak:
         self.realm_name = realm_name
         self.session = requests.Session()
 
-    def token(self, username, password):
+    def token(self, username, password, otp=None):
+        """
+        Get authentication token, optionally using MFA/OTP.
+        """
         url = self.base_url + self.PATH_TOKEN.format(realm_name=self.realm_name)
+
+        # Set up basic auth payload
         payload = {
             "username": username,
             "password": password,
             "client_id": self.client_id,
-            "grant_type": ['password'],
+            "grant_type": "password",
         }
-        return self.session.post(url, data=payload).json()
+
+        if otp:
+            payload["totp"] = otp
+
+        response = self.session.post(url, data=payload)
+        return response.json()
 
     def url(self, type):
         return urljoin(self.base_url, self.path(type))

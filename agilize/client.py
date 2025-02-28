@@ -29,9 +29,10 @@ class Client(AnonymousClient):
     CLIENT_ID = 'agilize-legacy-client'
     REALM_NAME = 'AgilizeAPPs'
 
-    def __init__(self, username, password, keycloak=None):
+    def __init__(self, username, password, otp=None, keycloak=None):
         self.username = username
         self.password = password
+        self.otp = otp
         self.keycloak = keycloak or Keycloak(self.AUTH_URL, self.CLIENT_ID, self.REALM_NAME)
         self._access_token = None
         self._info = None
@@ -39,7 +40,10 @@ class Client(AnonymousClient):
     @property
     def access_token(self):
         if not self._access_token:
-            token = self.keycloak.token(self.username, self.password)
+            token = self.keycloak.token(self.username, self.password, self.otp)
+            if 'access_token' not in token:
+                error = token.get('error_description', token.get('error', 'Unknown error'))
+                raise ValueError(f"Authentication failed: {error}")
             self._access_token = token['access_token']
         return self._access_token
 

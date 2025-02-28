@@ -11,7 +11,10 @@ from agilize.keycloak import Keycloak
 
 @pytest.fixture
 def client(mocker):
-    return Client('john', 'p4ssw0rd', keycloak=mocker.create_autospec(Keycloak))
+    mock_keycloak = mocker.create_autospec(Keycloak)
+    # Set up the token response to include access_token
+    mock_keycloak.token.return_value = {'access_token': 'test_token'}
+    return Client('john', 'p4ssw0rd', otp=None, keycloak=mock_keycloak)
 
 
 def test_init(mocker):
@@ -31,7 +34,7 @@ def test_access_token(client, mocker):
     client.keycloak.token.return_value = {'access_token': access_token}
 
     assert client.access_token == access_token
-    client.keycloak.token.assert_called_once_with(client.username, client.password)
+    client.keycloak.token.assert_called_once_with(client.username, client.password, client.otp)
 
 
 def test_cache_access_token(client):

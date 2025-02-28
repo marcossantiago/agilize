@@ -49,7 +49,7 @@ def test_token_call_post(keycloak, mocker):
             "username": username,
             "password": password,
             "client_id": keycloak.client_id,
-            "grant_type": ['password'],
+            "grant_type": "password",
         }
     )
 
