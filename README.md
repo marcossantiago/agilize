@@ -95,6 +95,35 @@ company_id = agilize.info['party']['companies'][0]['__identity']
 agilize.prolabores(company_id=company_id, year=2022)
 ```
 
+### Company Invoices
+
+You can retrieve company invoices using both the high-level and low-level APIs:
+
+```python
+from agilize import Agilize, CompanyInvoice
+import pyotp
+
+# Generate OTP if using MFA
+totp = pyotp.TOTP('YOUR_MFA_SECRET_KEY')
+otp_code = totp.now()
+
+# High-level API
+agilize = Agilize(username='11222333000160', password='p4ssw0rd')
+companies = agilize.companies()
+company = companies[0]
+
+# Get company invoices for the company
+company_invoices = company.company_invoices()
+
+# Display invoice information
+for invoice in company_invoices:
+    print(f"Customer: {invoice.customer_name}")
+    print(f"Number: {invoice.formatted_number}")
+    print(f"Balance: {invoice.balance}")
+    print(f"Tax amount: {invoice.valor_impostos}")
+    print(f"Due in {invoice.due_days} days")
+    print()
+```
 
 
 ## Contributing

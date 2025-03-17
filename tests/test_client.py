@@ -234,3 +234,35 @@ def test_invoice_payment(client, invoice_payment_data):
     )
 
     assert client.invoice_payment(company_id, invoice_id) == invoice_payment_data
+
+
+@responses.activate
+def test_company_invoices(client):
+    company_id = uuid4()
+    expected_data = [
+        {
+            "__identity": str(uuid4()),
+            "customerName": "Test Customer",
+            "balance": 1000.50,
+            "createdAt": "2023-01-15T10:30:00-0300",
+            "description": "Test Invoice",
+            "dueDays": 30,
+            "formattedNumber": "INV-1234/2023",
+            "number": "INV-1234",
+            "year": "23",
+            "__meta": {
+                "valorImpostos": 123.45
+            }
+        }
+    ]
+
+    responses.add(
+        responses.GET,
+        URL.COMPANY_INVOICES.format(company_id=company_id),
+        json=expected_data,
+        match=[
+            matchers.header_matcher({"Authorization": f"Bearer {client.access_token}"})
+        ],
+    )
+
+    assert client.company_invoices(company_id) == expected_data

@@ -22,6 +22,7 @@ class Agilize:
         ]
 
 
+
 @define(kw_only=True)
 class Prolabores:
     client: Client
@@ -148,6 +149,10 @@ class Company:
     def upload_nfse(self, filebytes):
         data = self.client.upload_nfse(self.id, filebytes)
         return data['countNfses']
+
+    def company_invoices(self, include_taxes=False):
+        data = self.client.company_invoices(self.id, include_taxes)
+        return [CompanyInvoice.from_data(invoice) for invoice in data]
 
 
 @define(hash=True)
@@ -282,3 +287,44 @@ class Invoice:
 
     def download_nfse(self):
         return AnonymousClient.download(self.url_nfse_image)
+
+
+@define
+class CompanyInvoice:
+    """
+    Represents a company invoice
+    """
+    id: str
+    customer_name: str
+    balance: Decimal
+    created_at: datetime
+    description: str
+    due_days: int
+    formatted_number: str
+    number: str
+    valor_impostos: Decimal
+    year: str
+
+    @classmethod
+    def from_data(cls, data):
+        # Handle valor_impostos which might be in different locations
+        valor_impostos = Decimal('0')
+        if '__meta' in data and 'valorImpostos' in data['__meta']:
+            valor_impostos = Decimal(str(data['__meta']['valorImpostos']))
+        elif 'valorImpostos' in data:
+            valor_impostos = Decimal(str(data['valorImpostos']))
+        elif 'taxAmount' in data:
+            valor_impostos = Decimal(str(data['taxAmount']))
+
+        return cls(
+            id=data['__identity'],
+            customer_name=data.get('customerName', ''),
+            balance=Decimal(str(data.get('balance', '0'))),
+            created_at=datetime.strptime(data.get('createdAt', '1970-01-01T00:00:00-0300'), DATETIME_FORMAT),
+            description=data.get('description', ''),
+            due_days=int(data.get('dueDays', 0)),
+            formatted_number=data.get('formattedNumber', ''),
+            number=data.get('number', ''),
+            valor_impostos=valor_impostos,
+            year=data.get('year', ''),
+        )

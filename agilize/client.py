@@ -6,6 +6,8 @@ from agilize.keycloak import Keycloak
 class URL:
     BASE = 'https://app.agilize.com.br/api/v1/'
 
+    COMPANY_INVOICES = BASE + 'companies/{company_id}/company-invoices'
+    COMPANY_INVOICES_CREATE = BASE + 'companies/{company_id}/company-invoices/simplified'
     DOWNLOAD_PROLABORE = BASE + 'companies/{company_id}/prolabore-anual/download'
     DOWNLOAD_TAX = BASE + 'companies/{company_id}/taxes/{tax_id}/billet'
     INFO = BASE + 'companies/security-user/info'
@@ -142,3 +144,16 @@ class Client(AnonymousClient):
             headers=self.headers,
         )
         return response2.json()
+
+    def company_invoices(self, company_id, include_taxes=False):
+        url = URL.COMPANY_INVOICES.format(company_id=company_id)
+        params = {
+            'presentWithTaxesValues': str(include_taxes).lower(),
+            'sort': 'invoice.date'
+        }
+        response = requests.get(
+            url=url,
+            params=params,
+            headers=self.headers,
+        )
+        return response.json()
