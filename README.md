@@ -95,6 +95,85 @@ company_id = agilize.info['party']['companies'][0]['__identity']
 agilize.prolabores(company_id=company_id, year=2022)
 ```
 
+### Company Invoices
+
+You can retrieve and create company invoices using both the high-level and low-level APIs:
+
+```python
+from agilize import Agilize, CompanyInvoice
+import pyotp
+
+# Generate OTP if using MFA
+totp = pyotp.TOTP('YOUR_MFA_SECRET_KEY')
+otp_code = totp.now()
+
+# High-level API
+agilize = Agilize(username='11222333000160', password='p4ssw0rd')
+companies = agilize.companies()
+company = companies[0]
+
+# Get company invoices for the company
+company_invoices = company.company_invoices()
+
+# Display invoice information
+for invoice in company_invoices:
+    print(f"Customer: {invoice.customer_name}")
+    print(f"Number: {invoice.formatted_number}")
+    print(f"Balance: {invoice.balance}")
+    print(f"Tax amount: {invoice.valor_impostos}")
+    print(f"Due in {invoice.due_days} days")
+    print()
+
+# Create a new company invoice
+# Method 1: Using proper class-based approach (recommended)
+from decimal import Decimal
+from agilize import CompanyInvoiceCreate
+
+# Create the invoice data
+invoice_data = CompanyInvoiceCreate(
+    economic_activity_id='sample-economic-activity-id',            # Economic activity ID
+    date='2025-02-28T12:00:00+01:00',                             # Invoice date
+    payment_terms='2025-02-28T12:00:00+01:00',                    # Payment terms date
+    number='INV-0001',                                            # Invoice number
+    description='Website maintenance services',                   # Description
+    customer_name='ACME Corp',                                    # Customer name
+    service_item_list_id='sample-service-item-list-id',
+    item_cost=Decimal('2802.82'),
+    item_description='Website maintenance services'
+)
+
+# Method 2: Using dictionary approach (legacy)
+invoice_data_dict = {
+    'economicActivity': 'sample-economic-activity-id',           # Economic activity ID
+    'date': '2025-02-28T12:00:00+01:00',                         # Invoice date
+    'paymentTerms': '2025-02-28T12:00:00+01:00',                 # Payment terms date
+    'number': 'INV-0001',                                        # Invoice number
+    'description': 'Website maintenance services',               # Description
+    'customerName': 'ACME Corp',                                 # Customer name
+    'serviceItemList': 'sample-service-item-list-id',
+    'items': [
+        {
+            'cost': 2802.82,                                     # Cost amount
+            'description': 'Website maintenance services'         # Item description
+        }
+    ]
+}
+
+# Optional: Include a PDF invoice file
+with open('invoice.pdf', 'rb') as f:
+    pdf_bytes = f.read()
+
+invoice_file = ('invoice.pdf', pdf_bytes, 'application/pdf')
+
+# Create the invoice with the class-based approach (with PDF file)
+new_invoice = company.create_company_invoice(invoice_data, invoice_file)
+
+# Alternatively, use the dictionary approach
+# new_invoice = company.create_company_invoice(invoice_data_dict, invoice_file)
+
+print(f"Created invoice: {new_invoice.formatted_number}")
+print(f"Invoice ID: {new_invoice.id}")
+```
 
 
 ## Contributing

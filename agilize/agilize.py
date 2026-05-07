@@ -22,6 +22,7 @@ class Agilize:
         ]
 
 
+
 @define(kw_only=True)
 class Prolabores:
     client: Client
@@ -109,6 +110,65 @@ class Invoices:
 
 
 @define
+class CompanyInvoiceCreate:
+    """
+    Class for creating a new company invoice with items included directly.
+    All monetary values should be Decimal type.
+    """
+    # Required invoice fields
+    economic_activity_id: str
+    date: datetime
+    payment_terms: datetime
+    number: str
+    description: str
+    customer_name: str
+    service_item_list_id: str
+
+    # Required item fields
+    item_cost: Decimal
+    item_description: str
+
+    # Invoice file fields
+    invoice_filename: Optional[str] = None
+    invoice_content: Optional[bytes] = None
+    invoice_content_type: str = 'application/pdf'
+
+    def __attrs_post_init__(self):
+        """Validate file fields consistency"""
+        if bool(self.invoice_filename) != bool(self.invoice_content):
+            raise ValueError("Both invoice_filename and invoice_content must be provided together")
+
+    @property
+    def has_invoice_file(self) -> bool:
+        """Check if invoice file is present"""
+        return bool(self.invoice_filename and self.invoice_content)
+
+    @property
+    def invoice_file(self) -> Optional[tuple]:
+        """Get the invoice file tuple in the format required by the API"""
+        if self.has_invoice_file:
+            return (self.invoice_filename, self.invoice_content, self.invoice_content_type)
+        return None
+
+    def to_dict(self):
+        """Convert to dictionary format required by the API"""
+        # Prepare base invoice data
+        result = {
+            'economicActivity': self.economic_activity_id,
+            'date': self.date,
+            'paymentTerms': self.payment_terms,
+            'number': self.number,
+            'description': self.description,
+            'customerName': self.customer_name,
+            'serviceItemList': self.service_item_list_id,
+            'items': [{
+                'cost': float(self.item_cost),
+                'description': self.item_description,
+            }],
+        }
+
+        return result
+@define
 class Company:
     id: str
     cnpj: str
@@ -148,6 +208,39 @@ class Company:
     def upload_nfse(self, filebytes):
         data = self.client.upload_nfse(self.id, filebytes)
         return data['countNfses']
+
+    def company_invoices(self, include_taxes=False):
+        data = self.client.company_invoices(self.id, include_taxes)
+        return [CompanyInvoice.from_data(invoice) for invoice in data]
+
+    def create_company_invoice(self, invoice_data, invoice_file):
+        """
+        Create a new company invoice with optional file attachment
+
+        Args:
+            invoice_data (CompanyInvoiceCreate | dict): Invoice data
+            invoice_file (tuple): Required invoice file tuple
+
+        Returns:
+            CompanyInvoice: The created invoice
+        """
+        if not invoice_file:
+            raise ValueError("invoice_file is required")
+
+        if isinstance(invoice_data, CompanyInvoiceCreate):
+            invoice_payload = invoice_data.to_dict()
+        elif isinstance(invoice_data, dict):
+            invoice_payload = invoice_data
+        else:
+            raise TypeError("invoice_data must be CompanyInvoiceCreate or dict")
+
+        # Call the client method to create the invoice
+        result = self.client.create_company_invoice(self.id, invoice_payload, invoice_file)
+
+        # Convert the result to a CompanyInvoice object
+        if isinstance(result, dict) and '__identity' in result:
+            return CompanyInvoice.from_data(result)
+        return result
 
 
 @define(hash=True)
@@ -282,3 +375,44 @@ class Invoice:
 
     def download_nfse(self):
         return AnonymousClient.download(self.url_nfse_image)
+
+
+@define
+class CompanyInvoice:
+    """
+    Represents a company invoice
+    """
+    id: str
+    customer_name: str
+    balance: Decimal
+    created_at: datetime
+    description: str
+    due_days: int
+    formatted_number: str
+    number: str
+    valor_impostos: Decimal
+    year: str
+
+    @classmethod
+    def from_data(cls, data):
+        # Handle valor_impostos which might be in different locations
+        valor_impostos = Decimal('0')
+        if '__meta' in data and 'valorImpostos' in data['__meta']:
+            valor_impostos = Decimal(str(data['__meta']['valorImpostos']))
+        elif 'valorImpostos' in data:
+            valor_impostos = Decimal(str(data['valorImpostos']))
+        elif 'taxAmount' in data:
+            valor_impostos = Decimal(str(data['taxAmount']))
+
+        return cls(
+            id=data['__identity'],
+            customer_name=data.get('customerName', ''),
+            balance=Decimal(str(data.get('balance', '0'))),
+            created_at=datetime.strptime(data.get('createdAt', '1970-01-01T00:00:00-0300'), DATETIME_FORMAT),
+            description=data.get('description', ''),
+            due_days=int(data.get('dueDays', 0)),
+            formatted_number=data.get('formattedNumber', ''),
+            number=data.get('number', ''),
+            valor_impostos=valor_impostos,
+            year=data.get('year', ''),
+        )
