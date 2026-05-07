@@ -266,3 +266,74 @@ def test_company_invoices(client):
     )
 
     assert client.company_invoices(company_id) == expected_data
+
+
+@responses.activate
+def test_create_company_invoice(client):
+    company_id = str(uuid4())  # Convert UUID to string
+    invoice_id = uuid4()
+    
+    # Test invoice data
+    invoice_data = {
+        'economicActivity': 'whatever-economic-activity-id',
+        'date': '2025-02-28T12:00:00+01:00',
+        'paymentTerms': '2025-02-28T12:00:00+01:00',
+        'number': 'INV-0001',
+        'description': 'Whatever service description',
+        'customerName': 'Whatever Company',
+        'serviceItemList': 'whatever-service-item-list-id',
+        'items': [
+            {
+                'cost': 2802.82,
+                'description': 'Whatever service description'
+            }
+        ]
+    }
+    
+    # Mock PDF file content
+    pdf_bytes = b'%PDF-1.5\n%%EOF'
+    invoice_file = ('INV-0001.pdf', pdf_bytes, 'application/pdf')
+    
+    # Mock response data
+    response_data = {
+        '__identity': str(invoice_id),
+        'customerName': 'Whatever Company',
+        'balance': 2802.82,
+        'createdAt': '2025-02-28T12:00:00+01:00',
+        'description': 'Whatever service description',
+        'dueDays': 30,
+        'formattedNumber': 'INV-0001/2025',
+        'number': 'INV-0001',
+        'year': '25'
+    }
+    
+    # Add response mock
+    responses.add(
+        responses.POST,
+        URL.COMPANY_INVOICES_CREATE.format(company_id=company_id),
+        json=response_data,
+        status=201,
+        match=[
+            matchers.header_matcher({"Authorization": f"Bearer {client.access_token}"})
+        ]
+    )
+    
+    # Call the method and verify response
+    result = client.create_company_invoice(company_id, invoice_data, invoice_file)
+    assert result == response_data
+
+
+def test_create_company_invoice_requires_invoice_file(client):
+    company_id = str(uuid4())
+    invoice_data = {
+        'economicActivity': 'whatever-economic-activity-id',
+        'date': '2025-02-28T12:00:00+01:00',
+        'paymentTerms': '2025-02-28T12:00:00+01:00',
+        'number': 'INV-0001',
+        'description': 'Whatever service description',
+        'customerName': 'Whatever Company',
+        'items': [{'cost': 2802.82, 'description': 'Whatever service description'}],
+    }
+
+    with pytest.raises(ValueError, match='invoice_file is required'):
+        client.create_company_invoice(company_id, invoice_data, None)

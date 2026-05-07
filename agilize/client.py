@@ -1,4 +1,5 @@
 import requests
+from datetime import datetime
 
 from agilize.keycloak import Keycloak
 
@@ -156,4 +157,73 @@ class Client(AnonymousClient):
             params=params,
             headers=self.headers,
         )
+        return response.json()
+
+    def _format_datetime(self, value):
+        """Format datetime to API string format, or pass through if already string"""
+        if isinstance(value, datetime):
+            return value.strftime('%Y-%m-%dT%H:%M:%S%z')
+        return value
+
+    def _create_invoice_form_data(self, company_id: str, invoice_data: dict, invoice_file) -> dict:
+        """
+        Create multipart form data for invoice creation.
+
+        Args:
+            company_id: The company ID
+            invoice_data: Dictionary containing invoice data
+            invoice_file: Required invoice file tuple (filename, content, content_type)
+
+        Returns:
+            Dictionary containing the multipart form data with tuples for text fields
+        """
+        # Build form data with all required fields
+        form_data = {
+            'company': (None, company_id),
+            'economicActivity': (None, invoice_data['economicActivity']),
+            'date': (None, self._format_datetime(invoice_data['date'])),
+            'paymentTerms': (None, self._format_datetime(invoice_data['paymentTerms'])),
+            'number': (None, invoice_data['number']),
+            'description': (None, invoice_data['description']),
+            'customerName': (None, invoice_data['customerName']),
+            'items[0][cost]': (None, str(invoice_data['items'][0]['cost'])),
+            'items[0][description]': (None, invoice_data['items'][0]['description']),
+            'invoiceFile': invoice_file,
+        }
+
+        # Add optional service item list
+        if invoice_data.get('serviceItemList'):
+            form_data['serviceItemList'] = (None, invoice_data['serviceItemList'])
+
+        return form_data
+
+    def create_company_invoice(self, company_id: str, invoice_data: dict, invoice_file):
+        """
+        Create a new company invoice
+
+        Args:
+            company_id (str): The company ID
+            invoice_data (dict): Invoice data in API dictionary format
+            invoice_file (tuple): Required invoice file tuple
+
+        Returns:
+            dict: The created invoice data
+        """
+        if not invoice_file:
+            raise ValueError("invoice_file is required")
+
+        # Create the form data
+        form_data = self._create_invoice_form_data(company_id, invoice_data, invoice_file)
+
+        # Make the API request
+        response = requests.post(
+            url=URL.COMPANY_INVOICES_CREATE.format(company_id=company_id),
+            files=form_data,  # Using files parameter for multipart/form-data
+            headers=self.headers,
+        )
+
+        # Handle the response
+        if response.status_code >= 400:
+            raise ValueError(f"Failed to create invoice: {response.text}")
+
         return response.json()
