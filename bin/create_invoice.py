@@ -11,7 +11,8 @@ from datetime import datetime, timedelta, timezone
 from prettytable import PrettyTable
 from pathlib import Path
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
+ROOT_DIR = Path(__file__).resolve().parents[0]
+print(f"ROOT_DIR: {ROOT_DIR}, PATH: {Path(__file__).resolve().parents[0]}")
 ENV_FILE = ROOT_DIR / '.env'
 
 
@@ -34,7 +35,7 @@ def load_env_file():
                 os.environ[key] = value
 
 
-def get_required_env(name):sss
+def get_required_env(name):
     value = os.getenv(name)
     if not value:
         raise click.ClickException(f'Missing required environment variable: {name}')
